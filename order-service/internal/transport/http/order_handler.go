@@ -3,6 +3,7 @@ package http
 import (
 	"net/http"
 	"order-service/internal/usecase"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 )
@@ -14,7 +15,26 @@ type OrderHandler struct {
 func NewOrderHandler(uc *usecase.OrderUseCase) *OrderHandler {
 	return &OrderHandler{uc: uc}
 }
+func (h *OrderHandler) GetByAmount(c *gin.Context) {
+	minStr := c.Query("min_amount")
+	maxStr := c.Query("max_amount")
 
+	min, err1 := strconv.ParseInt(minStr, 10, 64)
+	max, err2 := strconv.ParseInt(maxStr, 10, 64)
+
+	if err1 != nil || err2 != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid query params"})
+		return
+	}
+
+	orders, err := h.uc.GetOrdersByAmount(min, max)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, orders)
+}
 func (h *OrderHandler) Create(c *gin.Context) {
 	var req struct {
 		CustomerID string `json:"customer_id"`

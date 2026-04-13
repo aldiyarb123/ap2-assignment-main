@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"log"
+
 	"order-service/internal/app"
 	"order-service/internal/repository"
 	orderHttp "order-service/internal/transport/http"
@@ -21,7 +22,6 @@ func main() {
 		log.Fatal("sql.Open error:", err)
 	}
 
-	// 🔥 THIS IS IMPORTANT
 	if err := db.Ping(); err != nil {
 		log.Fatal("db.Ping error:", err)
 	}
@@ -29,7 +29,10 @@ func main() {
 	log.Println("connected to order_db")
 
 	repo := repository.NewOrderRepository(db)
-	paymentClient := usecase.NewPaymentClient()
+	paymentClient, err := usecase.NewPaymentClient("localhost:50052")
+	if err != nil {
+		log.Fatal(err)
+	}
 	uc := usecase.NewOrderUseCase(repo, paymentClient)
 	handler := orderHttp.NewOrderHandler(uc)
 

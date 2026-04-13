@@ -1,53 +1,37 @@
 package usecase
 
 import (
-	"bytes"
-	"encoding/json"
-	"errors"
-	"net/http"
-	"time"
+	"context"
+
+	pb "order-service/generated/payment"
+
+	"google.golang.org/grpc"
 )
 
 type PaymentClient struct {
-	client *http.Client
+	client pb.PaymentServiceClient
 }
 
-func NewPaymentClient() *PaymentClient {
-	return &PaymentClient{
-		client: &http.Client{
-			Timeout: 2 * time.Second,
-		},
+func NewPaymentClient(addr string) (*PaymentClient, error) {
+	conn, err := grpc.Dial(addr, grpc.WithInsecure())
+	if err != nil {
+		return nil, err
 	}
+
+	client := pb.NewPaymentServiceClient(conn)
+
+	return &PaymentClient{client: client}, nil
 }
 
-func (p *PaymentClient) Pay(orderID string, amount int64) (string, error) {
-	payload := map[string]interface{}{
-		"order_id": orderID,
-		"amount":   amount,
-	}
+func (p *PaymentClient) ProcessPayment(orderID string, amount float64) (string, error) {
+	resp, err := p.client.ProcessPayment(context.Background(), &pb.PaymentRequest{
+		OrderId: orderID,
+		Amount:  amount,
+	})
 
-	body, err := json.Marshal(payload)
 	if err != nil {
 		return "", err
 	}
 
-	resp, err := p.client.Post(
-		"http://localhost:8081/payments",
-		"application/json",
-		bytes.NewBuffer(body),
-	)
-	if err != nil {
-		return "", errors.New("payment service unavailable")
-	}
-	defer resp.Body.Close()
-
-	var result struct {
-		Status string `json:"Status"`
-	}
-
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return "", err
-	}
-
-	return result.Status, nil
+	return resp.Status, nil
 }

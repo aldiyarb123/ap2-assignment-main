@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"errors"
+	"fmt"
 	"order-service/internal/domain"
 	"order-service/internal/repository"
 	"time"
@@ -44,7 +45,7 @@ func (u *OrderUseCase) Create(customerID, itemName string, amount int64) (*domai
 	}
 
 	// 2. Call payment service
-	status, err := u.paymentClient.Pay(order.ID, order.Amount)
+	status, err := u.paymentClient.ProcessPayment(order.ID, float64(order.Amount))
 	if err != nil {
 		// payment unavailable → failed
 		_ = u.repo.UpdateStatus(order.ID, "Failed")
@@ -80,4 +81,17 @@ func (u *OrderUseCase) Cancel(id string) error {
 	}
 
 	return u.repo.UpdateStatus(id, "Cancelled")
+}
+func (u *OrderUseCase) GetOrdersByAmount(min, max int64) ([]*domain.Order, error) {
+	if min < 0 {
+		return nil, fmt.Errorf("min_amount cannot be negative")
+	}
+	if max > 100000 {
+		return nil, fmt.Errorf("max_amount too large")
+	}
+	if min > max {
+		return nil, fmt.Errorf("min_amount cannot be greater than max_amount")
+	}
+
+	return u.repo.GetByAmountRange(min, max)
 }

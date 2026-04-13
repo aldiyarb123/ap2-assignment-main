@@ -9,6 +9,7 @@ type OrderRepository interface {
 	Save(order *domain.Order) error
 	UpdateStatus(id string, status string) error
 	GetByID(id string) (*domain.Order, error)
+	GetByAmountRange(min, max int64) ([]*domain.Order, error)
 }
 
 type orderRepository struct {
@@ -51,4 +52,36 @@ func (r *orderRepository) GetByID(id string) (*domain.Order, error) {
 	)
 
 	return &order, err
+}
+
+func (r *orderRepository) GetByAmountRange(min, max int64) ([]*domain.Order, error) {
+	rows, err := r.db.Query(`
+		SELECT id, customer_id, item_name, amount, status, created_at
+		FROM orders
+		WHERE amount BETWEEN $1 AND $2
+	`, min, max)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var orders []*domain.Order
+
+	for rows.Next() {
+		var o domain.Order
+		err := rows.Scan(
+			&o.ID,
+			&o.CustomerID,
+			&o.ItemName,
+			&o.Amount,
+			&o.Status,
+			&o.CreatedAt,
+		)
+		if err != nil {
+			return nil, err
+		}
+		orders = append(orders, &o)
+	}
+
+	return orders, nil
 }
